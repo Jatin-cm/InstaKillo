@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src https://instakillo-api.goingwhats.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>InstaKillo • Reels</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" as="image" href="media/2385.jpg">
+<script defer src="app.js"></script>
+</head>
+<body>
+<aside id="sidebar">
+<button data-action="home" class="brand"><img src="logo.svg" width="36" alt="">InstaKillo</button>
+<nav id="nav"></nav>
+<div class="spacer"></div>
+<button data-action="profile" id="user" class="row"></button>
+</aside>
+<main>
+<section id="stage" aria-label="Reels">
+<div id="screen">
+<div id="player"></div>
+<div id="bar"><button class="mobile" data-action="menu" aria-label="Open menu"><img width="31" src="logo.svg" alt=""></button>
+<div id="tabs"><button data-action="home">For you</button><button data-action="circle">Friends</button></div>
+<button data-action="sound" class="round" id="sound" aria-label="Toggle sound"></button></div>
+<div id="description"></div>
+<div id="feedback" aria-hidden="true"></div>
+<input id="progress" type="range" min="0" max="1000" value="0" aria-label="Seek reel">
+</div>
+<div id="sideControls"><div id="step"></div><div id="actions"></div></div>
+</section>
+<aside id="right">
+<header><h2>Stories</h2><button data-action="stories" class="link">See all</button></header>
+<div id="tray"></div>
+<section id="queue"><header><h2>Up next</h2><button data-action="shuffle" aria-label="Shuffle up next" title="Shuffle up next"></button></header><div id="next"></div></section>
+</aside>
+</main>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<div id="toast" role="status"></div>
+<noscript>Turn on JavaScript to use InstaKillo.</noscript>
+</body></html>
