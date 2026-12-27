@@ -52,9 +52,24 @@ const age=t=>{const s=(Date.now()+offset-t)/1000;return s<60?'now':s<3600?Math.f
 const link=(k,v)=>location.origin+location.pathname+'#'+k+'='+v;
 function say(msg){(modal.open?modal:document.body).append(toast);toast.textContent=msg;clearTimeout(say.t);say.t=setTimeout(()=>toast.textContent='',3500)}
 async function api(path,data){
- const r=await fetch(API+'/'+path,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+secret},body:data instanceof FormData?data:JSON.stringify(data),signal:AbortSignal.timeout(85000)});
+ const r=await fetch(API+'/'+path,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+secret},body:data instanceof FormData?data:JSON.stringify(data),signal:AbortSignal.timeout(180000)});
  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error||'Connection failed. Try again.')}
  return r.headers.get('content-type')?.includes('json')?r.json():r.blob()
+}
+// Show transfer progress even on a slower phone connection.
+function upload(form,submit){
+ return new Promise((resolve,reject)=>{
+  const req=new XMLHttpRequest();
+  req.open('POST',API+'/upload');req.setRequestHeader('Authorization','Bearer '+secret);
+  req.responseType='json';req.timeout=240000;
+  req.onerror=req.ontimeout=()=>reject(Error('Connection interrupted. Check your profile before retrying.'));
+  req.upload.onprogress=e=>{
+   if(e.lengthComputable)submit.textContent='Uploading '+Math.floor(e.loaded*100/e.total)+'%';
+  };
+  req.upload.onload=()=>submit.textContent='Saving…';
+  req.onload=()=>req.status===200&&req.response?.id?resolve(req.response):reject(Error(req.response?.error||'Could not upload. Please try again.'));
+  req.send(form)
+ })
 }
 const cache=new Map();
 async function src(p,cover=false){
@@ -77,7 +92,8 @@ async function sync(redraw=false){
  const items=all();
  feed=mode==='circle'?items.filter(p=>!p.sample||pref.following.includes(p.owner)):items;
  nav();tray();
- if(redraw||!feed.some(p=>p.id===current?.id))show(feed[0]);else{rail();queue()}
+ const active=feed.find(p=>p.id===current?.id);
+ if(redraw||!active)show(feed[0]);else{current=active;rail();details();queue()}
 }
 function nav(){
  const mail=state.inbox.some(m=>!m.seen),pending=state.people.some(f=>f.incoming&&!f.accepted);
@@ -91,7 +107,7 @@ function storyButtons(limit=150){
 }
 function tray(){$('#tray').innerHTML=storyButtons(3)}
 function queue(){
- const i=feed.indexOf(current),list=feed.slice(i+1).concat(feed.slice(0,Math.max(0,i))).filter(p=>p.id!==current?.id);
+ const i=feed.findIndex(p=>p.id===current?.id),list=feed.slice(i+1).concat(feed.slice(0,Math.max(0,i))).filter(p=>p.id!==current?.id);
  $('#next').innerHTML=list.slice(0,5).map(p=>B('open','<span class="cover">'+cover(p)+(p.sample?'<i>0:0'+(p.id==='51500'?'6':'7')+'</i>':'')+'</span><span class="stack"><b>'+esc(title(p))+'</b><small class="by">'+avatar(p.sample?p:person(p.owner),19)+esc(name(p))+'</small></span>'+ico('right',16),'tile','Play '+title(p),p.id)).join('')||'<p class="muted">You’re all caught up.</p>';covers()
 }
 function rail(){
@@ -122,9 +138,11 @@ async function show(p,dir=0){
  if(dir&&!matchMedia('(prefers-reduced-motion: reduce)').matches)player.animate([{transform:'translateY('+dir*55+'px)',opacity:.35},{transform:'none',opacity:1}],{duration:195});
  v.ontimeupdate=()=>{if(v===video()&&v.duration)progress(1000*v.currentTime/v.duration)};
  v.onerror=()=>{if(v===video())say('This video cannot play in this browser.')};
- try{v.poster=await src(p,true);if(video()!==v)return;const file=await src(p);if(video()!==v)return;v.src=file;play(v)}catch(e){if(video()===v)say(e.message)}
+ try{v.poster=await src(p,true);if(video()!==v)return;if(!p.sample)v.classList.add('loading');
+ const file=await src(p);if(video()!==v)return;v.src=file;play(v)}
+ catch(e){if(video()===v)say(e.message)}finally{v.classList.remove('loading')}
 }
-function step(d){if(feed.length>1)show(feed[(feed.indexOf(current)+d+feed.length)%feed.length],d)}
+function step(d){if(feed.length>1)show(feed[(feed.findIndex(p=>p.id===current?.id)+d+feed.length)%feed.length],d)}
 function switchFeed(scope,key){
  mode=scope;feed=all().filter(p=>scope==='home'||!p.sample||pref.following.includes(p.owner));
  show(feed.find(p=>p.id===key)||feed[0])
@@ -177,7 +195,7 @@ function friendPanel(code=''){
  const me=state.me;
  if(!me)return profileForm(()=>friendPanel(code));
  const list=state.people.map(p=>'<div class="item">'+avatar(p)+textPair(p.name,p.accepted?'Friends':p.incoming?'Sent you a request':'Request sent')+(!p.accepted&&p.incoming?B('accept','Accept','primary','Accept request',p.id):'')+B('unfriend',p.accepted?'Remove':p.incoming?'Decline':'Cancel','soft','',p.id)+'</div>').join('');
- panel('Friends','<p class="muted">Share your invite. Once you accept a request, you can see each other’s reels and stories.</p><div class="actions">'+B('invite',ico('send',18)+'Invite','primary')+B('copyInvite',ico('link',17)+'Copy link','soft')+'</div><h3>Your invite code</h3><input readonly value="'+me.id+'" aria-label="My invite code"><h3>Add a friend</h3><form class="inline"><input name="peer" placeholder="Invite link or code" aria-label="Friend invite" value="'+esc(code)+'" required><button class="primary" type="submit">Request</button></form><h3>Friends & requests</h3>'+(list||'<small>Your friends and requests will appear here.</small>'));
+ panel('Friends','<p class="muted">Share your invite. Once you accept a request, you can see each other’s reels and stories.</p><div class="actions">'+B('invite',ico('send',18)+'Invite','primary')+B('copyInvite',ico('link',17)+'Copy link','soft')+'</div><h3>Your invite code</h3><input readonly value="'+me.id+'" aria-label="My invite code"><h3>Add a friend</h3><form class="inline"><input name="peer" placeholder="Invite link or code" aria-label="Friend invite" value="'+esc(code)+'" required><button class="primary" type="submit">Request</button></form><h3 class="row">Friends & requests<span class="spacer"></span>'+B('friends','Refresh','link')+'</h3>'+(list||'<small>Your friends and requests will appear here.</small>'));
  bind(async f=>{const peer=f.get('peer').trim().split('friend=').pop();if(!/^[a-f0-9]{24}$/.test(peer))return say('Enter a valid invite code');
  if(person(peer))return say('This person is already in your list.');
  await api('friend',{peer});await sync();friendPanel();say('Request sent')})
@@ -187,7 +205,7 @@ function confirmBox(label,note,fn){
 }
 function messages(){
  const list=state.inbox.map(m=>{const p=get(m.post);return p?B('open',avatar({name:m.name})+textPair(m.name+' · '+age(m.created),m.note||'Sent you a reel')+(!m.seen?'<i class="badge"></i>':'')+'<span class="cover">'+cover(p)+'</span>','item','Reel from '+m.name,m.post):'<p class="muted">This reel is no longer available.</p>'}).join('');
- panel('Messages',list||empty('send','Your inbox','Reels your friends send you will appear here.',B('friends','Add friends','primary')));
+ panel('Messages',B('inbox','Refresh inbox','link')+(list||empty('send','Your inbox','Reels your friends send you will appear here.',B('friends','Add friends','primary'))));
  if(state.inbox.some(m=>!m.seen))api('seen',{}).then(()=>{state.inbox.forEach(m=>m.seen=1);nav()}).catch(e=>say(e.message))
 }
 function share(){
@@ -230,7 +248,10 @@ function create(kind='reel'){
  };
  bind(async f=>{
  f.set('media',file,'upload');f.set('cover',thumb,'cover.jpg');f.set('kind',kind);
- const {id}=await api('upload',f);await sync();closePanel();
+ const {id}=await upload(f,submit);
+ try{await sync()}catch{if(submit.isConnected)closePanel();say('Posted. Refresh to see your post.');return}
+ if(!submit.isConnected){say('Post uploaded');return}
+ closePanel();
  if(reel)switchFeed('home',id);else openStory(id);say(reel?'Reel posted':'Story posted')
  })
 }
