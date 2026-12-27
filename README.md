@@ -4,6 +4,12 @@
 
 A mobile-first short-video app for a small circle of friends. The first seven silent travel clips are examples. The app is independent and uses no Instagram credentials, API, overlays or accounts.
 
+## Install InstaKillo
+
+Open [Install InstaKillo](https://jatin-cm.github.io/InstaKillo/#install) or choose **Install app** from the desktop sidebar, phone logo menu or your profile. Confirm the browser prompt. On iPhone and iPad, open the page in Safari and use Share → Add to Home Screen. Use the browser where you set up your profile. Some devices give installed apps separate website storage.
+
+The web app opens in a standalone window. Its service worker is scoped to this project and supplies a connection notice on offline launches. It does not cache media or messages. The feed needs internet access.
+
 ## Try it with a friend
 
 1. Open Profile → Set up. Pick a display name. Keep using the same browser and site data. This version has no password or recovery flow.

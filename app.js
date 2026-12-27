@@ -2,6 +2,7 @@
 const API="https://instakillo-api.goingwhats.workers.dev";
 const $=s=>document.querySelector(s);
 const icons={
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
  reels:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 9h18M8 3l3 6m3-6 3 6M10 12l5 3-5 3z"/>',
  explore:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
  stories:'<circle cx="12" cy="12" r="9.6" stroke-dasharray="9.5 3" transform="rotate(11 12 12)"/><path d="M10 8.5l5.5 3.5-5.5 3.5Z"/>',
@@ -96,6 +97,7 @@ async function sync(redraw=false){
  if(redraw||!active)show(feed[0]);else{current=active;rail();details();queue()}
 }
 function nav(){
+ $('#install-slot').innerHTML=installer.button('side-install');
  const mail=state.inbox.some(m=>!m.seen),pending=state.people.some(f=>f.incoming&&!f.accepted);
  $('#nav').innerHTML=[['home','reels','Reels'],['explore','explore','Explore'],['stories','stories','Stories'],['create','plus','Create'],['inbox','inbox','Messages'],['friends','friends','Friends'],['saved','saved','Saved']].map(([a,i,t])=>B(a,ico(i,24)+t+((a==='friends'&&pending||a==='inbox'&&mail)?'<i class="badge"></i>':''),a==='home'?'active':a==='create'?'new':(['explore','friends','saved'].includes(a)?'desk':''),t)).join('');
  $('#user').innerHTML=avatar(state.me,39)+textPair(state.me?.name||'Your profile',state.me?'View profile':'Set up profile')+ico('more',20);$('#user').ariaLabel='Profile';
@@ -178,7 +180,7 @@ function profileForm(next){
 }
 function auth(next){if(state.me)return next();profileForm(next)}
 function profile(){
- panel('Your profile','<div class="row">'+avatar(state.me,58)+textPair(state.me?.name||'Guest',state.me?friends().length+' friends':'Create a profile to share reels')+B('edit',state.me?'Edit':'Set up','soft')+'</div><div class="actions">'+B('friends',ico('friends',18)+'Friends','soft')+B('saved',ico('saved',18)+'Saved','soft')+'</div><h3>Your reels</h3>'+grid(all().filter(p=>p.owner===state.me?.id))+'<div class="actions">'+B('create',ico('plus',18)+'Create reel','primary')+B('addStory','Add story','soft')+'</div><h3>Following</h3>'+grid(curated.filter(p=>pref.following.includes(p.owner)))+(state.me?B('removeMe','Delete profile','link danger'):''))
+ panel('Your profile','<div class="row">'+avatar(state.me,58)+textPair(state.me?.name||'Guest',state.me?friends().length+' friends':'Create a profile to share reels')+B('edit',state.me?'Edit':'Set up','soft')+'</div><div class="actions">'+B('friends',ico('friends',18)+'Friends','soft')+B('saved',ico('saved',18)+'Saved','soft')+'</div>'+installer.button('profile-install')+'<h3>Your reels</h3>'+grid(all().filter(p=>p.owner===state.me?.id))+'<div class="actions">'+B('create',ico('plus',18)+'Create reel','primary')+B('addStory','Add story','soft')+'</div><h3>Following</h3>'+grid(curated.filter(p=>pref.following.includes(p.owner)))+(state.me?B('removeMe','Delete profile','link danger'):''))
 }
 function explore(){
  panel('Explore','<input type="search" placeholder="Search reels or creators" aria-label="Search reels"><div id="results">'+grid(all())+'</div>');
@@ -286,7 +288,9 @@ function deletePost(p){confirmBox('Delete '+p.kind,'Your friends will lose acces
 async function action(a,k,button){
  switch(a){
  case 'close':return closePanel();
- case 'menu':return panel('InstaKillo',[['explore','Explore'],['friends','Friends'],['saved','Saved'],['user','Profile']].map(([i,t])=>B(i==='user'?'profile':i,ico(i)+t,'item')).join(''));
+ case 'install':return installer.request();
+ case 'copyApp':return copy(new URL('./',location.href).href);
+ case 'menu':return panel('InstaKillo',installer.button()+[['explore','Explore'],['friends','Friends'],['saved','Saved'],['user','Profile']].map(([i,t])=>B(i==='user'?'profile':i,ico(i)+t,'item')).join(''));
  case 'open':if(modal.open)closePanel();return switchFeed('home',k);
  case 'home':case 'circle':switchFeed(a);if(state.me)await sync();return;
  case 'prev':return step(-1);
@@ -351,6 +355,10 @@ document.onkeydown=e=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden){video()?.pause();if(story&&!story.paused)hold()}else if(!modal.open)play()});
 async function deepLink(){
+ if(location.hash==='#install'){
+  history.replaceState(null,'',location.pathname+location.search);
+  installer.guide();wasPlaying=true;return
+ }
  const query=new URLSearchParams(location.hash.slice(1)),reel=query.get('reel'),peer=query.get('friend');
  if(peer||reel)history.replaceState(null,'',location.pathname);
  if(peer&&/^[a-f0-9]{24}$/.test(peer))return friendPanel(peer);
@@ -359,5 +367,6 @@ async function deepLink(){
 window.addEventListener('hashchange',deepLink);
 $('#queue header button').innerHTML=ico('shuffle',20);
 nav();tray();show(current);
+if(location.hash==='#install')deepLink();
 sync(true).catch(()=>say('Unable to sync. Showing featured reels.')).finally(deepLink);
 setInterval(async()=>{if(document.hidden||modal.open||!state.me)return;try{await sync()}catch{}},45000);
